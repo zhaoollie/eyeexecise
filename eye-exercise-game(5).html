@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>眼保健操 - 眼球俄罗斯方块</title>
+    <!-- MediaPipe 相关库 -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Fredoka', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #ffeaa7 0%, #fab1a0 50%, #fd79a8 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+        }
+        
+        .header {
+            text-align: center;
+            padding: 20px;
+            color: #2d3436;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            color: #e84393;
+            text-shadow: 3px 3px 0 #ffeaa7;
+            margin-bottom: 5px;
+            animation: bounce 2s ease infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .header p {
+            font-size: 1rem;
+            color: #636e72;
+        }
+        
+        .main-container {
+            display: flex;
+            gap: 30px;
+            align-items: flex-start;
+            padding: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        
+        .game-section {
+            position: relative;
+        }
+        
+        .game-container {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 20px;
+            padding: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            position: relative;
+        }
+        
+        #gameCanvas {
+            display: block;
+            border-radius: 10px;
+            background: linear-gradient(180deg, #74b9ff 0%, #a29bfe 100%);
+        }
+        
+        .camera-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .camera-container {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 20px;
+            padding: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            position: relative;
+        }
+        
+        .camera-title {
+            text-align: center;
+            font-weight: 600;
+            color: #2d3436;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+        }
+        
+        #videoElement {
+            width: 240px;
+            height: 180px;
+            border-radius: 15px;
+            object-fit: cover;
+            transform: scaleX(-1);
+            background: #ddd;
+        }
+        
+        .eye-status {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            padding: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+        
+        .eye-status h3 {
+            color: #2d3436;
+            margin-bottom: 10px;
+            font-size: 1rem;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 8px 0;
+            font-size: 0.9rem;
+            color: #636e72;
+        }
+        
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #b2bec3;
+            transition: all 0.2s;
+        }
+        
+        .status-dot.active {
+            background: #00b894;
+            box-shadow: 0 0 10px #00b894;
+        }
+        
+        .control-guide {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            max-width: 300px;
+        }
+        
+        .control-guide h3 {
+            color: #e84393;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+        
+        .guide-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 12px 0;
+            padding: 10px;
+            background: rgba(253, 203, 110, 0.3);
+            border-radius: 12px;
+        }
+        
+        .guide-icon {
+            font-size: 1.5rem;
+        }
+        
+        .guide-text {
+            font-size: 0.9rem;
+            color: #2d3436;
+        }
+        
+        .start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+        
+        .start-screen.hidden {
+            display: none;
+        }
+        
+        .mascot {
+            font-size: 5rem;
+            margin-bottom: 20px;
+            animation: wiggle 1s ease infinite;
+        }
+        
+        @keyframes wiggle {
+            0%, 100% { transform: rotate(-5deg); }
+            50% { transform: rotate(5deg); }
+        }
+        
+        .start-btn {
+            background: linear-gradient(135deg, #00b894, #00cec9);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.3rem;
+            font-weight: 700;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 20px rgba(0, 184, 148, 0.4);
+            transition: all 0.3s;
+            font-family: inherit;
+        }
+        
+        .start-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px rgba(0, 184, 148, 0.5);
+        }
+        
+        .start-btn:disabled {
+            background: #b2bec3;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        
+        .loading {
+            font-size: 1rem;
+            color: #636e72;
+            margin-top: 15px;
+        }
+        
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            z-index: 20;
+            display: none;
+        }
+        
+        .game-over.show {
+            display: block;
+        }
+        
+        .game-over h2 {
+            color: #e84393;
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+        
+        .score-display {
+            font-size: 1.2rem;
+            color: #2d3436;
+            margin: 10px 0;
+        }
+        
+        .restart-btn {
+            background: linear-gradient(135deg, #e84393, #fd79a8);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 15px;
+            font-family: inherit;
+        }
+        
+        .stats {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 15px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+            color: #2d3436;
+        }
+        
+        .stat-item {
+            margin: 5px 0;
+        }
+        
+        .calibration-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            flex-direction: column;
+        }
+        
+        .calibration-overlay.show {
+            display: flex;
+        }
+        
+        .calibration-text {
+            color: white;
+            font-size: 1.5rem;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .calibration-target {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #fff;
+            border-radius: 50%;
+            animation: pulse 1s ease infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.7; }
+        }
+        
+        .permission-btn {
+            background: linear-gradient(135deg, #e17055, #d63031);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 15px;
+            font-family: inherit;
+        }
+        
+        .eye-indicator {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 5px;
+            opacity: 0.7;
+        }
+        
+        .eye-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #b2bec3;
+            transition: all 0.1s;
+        }
+        
+        .eye-dot.left.active {
+            background: #0984e3;
+            box-shadow: 0 0 8px #0984e3;
+        }
+        
+        .eye-dot.right.active {
+            background: #e84393;
+            box-shadow: 0 0 8px #e84393;
+        }
+        
+        .eye-dot.center.active {
+            background: #00b894;
+            box-shadow: 0 0 8px #00b894;
+        }
+        
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+            
+            .main-container {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            #videoElement {
+                width: 200px;
+                height: 150px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>👀 眼保健操 👀</h1>
+        <p>眼球控制版俄罗斯方块 - 让眼睛运动起来！</p>
+    </div>
+    
+    <div class="main-container">
+        <div class="game-section">
+            <div class="game-container">
+                <canvas id="gameCanvas" width="300" height="600"></canvas>
+                <div class="stats">
+                    <div class="stat-item">🏆 分数: <span id="score">0</span></div>
+                    <div class="stat-item">📊 等级: <span id="level">1</span></div>
+                    <div class="stat-item">🎯 行数: <span id="lines">0</span></div>
+                </div>
+                <div class="eye-indicator">
+                    <div class="eye-dot left" id="eyeLeft"></div>
+                    <div class="eye-dot center" id="eyeCenter"></div>
+                    <div class="eye-dot right" id="eyeRight"></div>
+                </div>
+                <div class="start-screen" id="startScreen">
+                    <div class="mascot">👁️</div>
+                    <button class="start-btn" id="startBtn">开始游戏</button>
+                    <div class="loading" id="loadingText">正在初始化摄像头...</div>
+                </div>
+                <div class="game-over" id="gameOver">
+                    <h2>游戏结束！</h2>
+                    <div class="score-display">最终得分: <span id="finalScore">0</span></div>
+                    <button class="restart-btn" id="restartBtn">再玩一次</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="camera-section">
+            <div class="camera-container">
+                <div class="camera-title">🎥 摄像头预览</div>
+                <video id="videoElement" autoplay playsinline></video>
+            </div>
+            
+            <div class="eye-status">
+                <h3>👁️ 眼球状态</h3>
+                <div class="status-item">
+                    <div class="status-dot" id="statusLeft"></div>
+                    <span>向左看 ← 左移</span>
+                </div>
+                <div class="status-item">
+                    <div class="status-dot" id="statusRight"></div>
+                    <span>向右看 → 右移</span>
+                </div>
+                <div class="status-item">
+                    <div class="status-dot" id="statusDown"></div>
+                    <span>向下看 ↓ 加速</span>
+                </div>
+                <div class="status-item">
+                    <div class="status-dot" id="statusBlink"></div>
+                    <span>眨眼 ↻ 旋转</span>
+                </div>
+                <div class="status-item">
+                    <div class="status-dot" id="statusDoubleBlink"></div>
+                    <span>双眼眨 ⏸️ 暂停</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="control-guide">
+            <h3>📖 游戏指南</h3>
+            <div class="guide-item">
+                <span class="guide-icon">👈</span>
+                <span class="guide-text"><strong>眼球向左看</strong><br>方块向左移动</span>
+            </div>
+            <div class="guide-item">
+                <span class="guide-icon">👉</span>
+                <span class="guide-text"><strong>眼球向右看</strong><br>方块向右移动</span>
+            </div>
+            <div class="guide-item">
+                <span class="guide-icon">👇</span>
+                <span class="guide-text"><strong>眼球向下看</strong><br>加速下落</span>
+            </div>
+            <div class="guide-item">
+                <span class="guide-icon">😉</span>
+                <span class="guide-text"><strong>单眼眨眼</strong><br>旋转方块</span>
+            </div>
+            <div class="guide-item">
+                <span class="guide-icon">😌</span>
+                <span class="guide-text"><strong>双眼同时眨</strong><br>暂停/继续</span>
+            </div>
+            <div class="guide-item">
+                <span class="guide-icon">💡</span>
+                <span class="guide-text"><strong>提示</strong><br>保持面部在画面中央</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="calibration-overlay" id="calibrationOverlay">
+        <div class="calibration-text">请直视屏幕中央，保持不动...<br><span id="calibrationCount">3</span></div>
+        <div class="calibration-target"></div>
+    </div>
+
+    <script>
+        // ========== 游戏配置 ==========
+        const COLS = 10;
+        const ROWS = 20;
+        const BLOCK_SIZE = 30;
+        
+        // 颜色配置 - Q版糖果色
+        const COLORS = [
+            null,
+            '#FF6B6B', // T - 粉红
+            '#4ECDC4', // I - 青色
+            '#45B7D1', // J - 蓝色
+            '#FFA07A', // L - 橙色
+            '#98D8C8', // O - 薄荷绿
+            '#F7DC6F', // S - 黄色
+            '#BB8FCE'  // Z - 紫色
+        ];
+        
+        // 方块形状
+        const SHAPES = [
+            null,
+            [[0,1,0],[1,1,1],[0,0,0]], // T
+            [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], // I
+            [[1,0,0],[1,1,1],[0,0,0]], // J
+            [[0,0,1],[1,1,1],[0,0,0]], // L
+            [[1,1],[1,1]], // O
+            [[0,1,1],[1,1,0],[0,0,0]], // S
+            [[1,1,0],[0,1,1],[0,0,0]]  // Z
+        ];
+        
+        // ========== 游戏状态 ==========
+        let canvas, ctx;
+        let board = [];
+        let currentPiece = null;
+        let nextPiece = null;
+        let score = 0;
+        let level = 1;
+        let lines = 0;
+        let gameLoop = null;
+        let dropCounter = 0;
+        let dropInterval = 1000;
+        let gameRunning = false;
+        let gamePaused = false;
+        
+        // ========== 眼球追踪状态 ==========
+        let faceMesh = null;
+        let camera = null;
+        let videoElement = null;
+        
+        let eyeState = {
+            left: { x: 0, y: 0, open: true },
+            right: { x: 0, y: 0, open: true },
+            centerX: 0,
+            centerY: 0,
+            direction: 'center', // left, right, center, down
+            blinkLeft: false,
+            blinkRight: false,
+            doubleBlink: false
+        };
+        
+        let calibration = {
+            centerX: 0,
+            centerY: 0,
+            threshold: 0.02,
+            calibrated: false
+        };
+        
+        let lastBlinkTime = 0;
+        let blinkCooldown = 300; // 眨眼冷却时间(ms)
+        
+        // ========== 初始化 ==========
+        window.onload = function() {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            videoElement = document.getElementById('videoElement');
+            
+            initBoard();
+            
+            document.getElementById('startBtn').addEventListener('click', startGame);
+            document.getElementById('restartBtn').addEventListener('click', restartGame);
+            
+            // 初始化摄像头
+            initCamera();
+        };
+        
+        // ========== 游戏逻辑 ==========
+        function initBoard() {
+            board = Array(ROWS).fill(null).map(() => Array(COLS).fill(0));
+        }
+        
+        function createPiece() {
+            const type = Math.floor(Math.random() * 7) + 1;
+            return {
+                type: type,
+                shape: SHAPES[type],
+                color: COLORS[type],
+                x: Math.floor(COLS / 2) - Math.floor(SHAPES[type][0].length / 2),
+                y: 0
+            };
+        }
+        
+        function draw() {
+            // 清空画布
+            ctx.fillStyle = 'rgba(116, 185, 255, 0.3)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制网格背景
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= COLS; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * BLOCK_SIZE, 0);
+                ctx.lineTo(i * BLOCK_SIZE, canvas.height);
+                ctx.stroke();
+            }
+            for (let i = 0; i <= ROWS; i++) {
+                ctx.beginPath();
+                ctx.moveTo(0, i * BLOCK_SIZE);
+                ctx.lineTo(canvas.width, i * BLOCK_SIZE);
+                ctx.stroke();
+            }
+            
+            // 绘制已固定的方块
+            for (let y = 0; y < ROWS; y++) {
+                for (let x = 0; x < COLS; x++) {
+                    if (board[y][x]) {
+                        drawBlock(x, y, COLORS[board[y][x]]);
+                    }
+                }
+            }
+            
+            // 绘制当前方块
+            if (currentPiece) {
+                drawPiece(currentPiece);
+                // 绘制幽灵方块
+                drawGhostPiece();
+            }
+            
+            // 绘制暂停遮罩
+            if (gamePaused) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 30px Fredoka, Microsoft YaHei';
+                ctx.textAlign = 'center';
+                ctx.fillText('⏸️ 已暂停', canvas.width / 2, canvas.height / 2);
+                ctx.textAlign = 'left';
+            }
+        }
+        
+        function drawBlock(x, y, color) {
+            const px = x * BLOCK_SIZE;
+            const py = y * BLOCK_SIZE;
+            
+            // 方块主体
+            ctx.fillStyle = color;
+            ctx.fillRect(px + 2, py + 2, BLOCK_SIZE - 4, BLOCK_SIZE - 4);
+            
+            // 高光效果（Q版风格）
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.fillRect(px + 4, py + 4, BLOCK_SIZE - 8, 8);
+            
+            // 阴影效果
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.fillRect(px + 4, py + BLOCK_SIZE - 8, BLOCK_SIZE - 8, 4);
+            
+            // 边框
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(px + 2, py + 2, BLOCK_SIZE - 4, BLOCK_SIZE - 4);
+        }
+        
+        function drawPiece(piece) {
+            for (let y = 0; y < piece.shape.length; y++) {
+                for (let x = 0; x < piece.shape[y].length; x++) {
+                    if (piece.shape[y][x]) {
+                        drawBlock(piece.x + x, piece.y + y, piece.color);
+                    }
+                }
+            }
+        }
+        
+        function drawGhostPiece() {
+            let ghost = { ...currentPiece };
+            while (isValidPosition(ghost)) {
+                ghost.y++;
+            }
+            ghost.y--;
+            
+            ctx.globalAlpha = 0.3;
+            for (let y = 0; y < ghost.shape.length; y++) {
+                for (let x = 0; x < ghost.shape[y].length; x++) {
+                    if (ghost.shape[y][x]) {
+                        const px = (ghost.x + x) * BLOCK_SIZE;
+                        const py = (ghost.y + y) * BLOCK_SIZE;
+                        ctx.fillStyle = ghost.color;
+                        ctx.fillRect(px + 2, py + 2, BLOCK_SIZE - 4, BLOCK_SIZE - 4);
+                        ctx.strokeStyle = ghost.color;
+                        ctx.setLineDash([5, 3]);
+                        ctx.strokeRect(px + 2, py + 2, BLOCK_SIZE - 4, BLOCK_SIZE - 4);
+                        ctx.setLineDash([]);
+                    }
+                }
+            }
+            ctx.globalAlpha = 1;
+        }
+        
+        function isValidPosition(piece) {
+            for (let y = 0; y < piece.shape.length; y++) {
+                for (let x = 0; x < piece.shape[y].length; x++) {
+                    if (piece.shape[y][x]) {
+                        const newX = piece.x + x;
+                        const newY = piece.y + y;
+                        if (newX < 0 || newX >= COLS || newY >= ROWS) return false;
+                        if (newY >= 0 && board[newY][newX]) return false;
+                    }
+                }
+            }
+            return true;
+        }
+        
+        function rotatePiece() {
+            const rotated = currentPiece.shape[0].map((_, i) => 
+                currentPiece.shape.map(row => row[i]).reverse()
+            );
+            const oldShape = currentPiece.shape;
+            currentPiece.shape = rotated;
+            
+            if (!isValidPosition(currentPiece)) {
+                // 尝试踢墙
+                currentPiece.x--;
+                if (!isValidPosition(currentPiece)) {
+                    currentPiece.x += 2;
+                    if (!isValidPosition(currentPiece)) {
+                        currentPiece.x--;
+                        currentPiece.shape = oldShape;
+                    }
+                }
+            }
+        }
+        
+        function lockPiece() {
+            for (let y = 0; y < currentPiece.shape.length; y++) {
+                for (let x = 0; x < currentPiece.shape[y].length; x++) {
+                    if (currentPiece.shape[y][x]) {
+                        const boardY = currentPiece.y + y;
+                        const boardX = currentPiece.x + x;
+                        if (boardY >= 0) {
+                            board[boardY][boardX] = currentPiece.type;
+                        }
+                    }
+                }
+            }
+            
+            clearLines();
+            currentPiece = createPiece();
+            
+            if (!isValidPosition(currentPiece)) {
+                gameOver();
+            }
+        }
+        
+        function clearLines() {
+            let linesCleared = 0;
+            for (let y = ROWS - 1; y >= 0; y--) {
+                if (board[y].every(cell => cell !== 0)) {
+                    board.splice(y, 1);
+                    board.unshift(Array(COLS).fill(0));
+                    linesCleared++;
+                    y++;
+                }
+            }
+            
+            if (linesCleared > 0) {
+                lines += linesCleared;
+                score += linesCleared * 100 * level;
+                if (linesCleared === 4) score += 400 * level; // 奖励四消
+                level = Math.floor(lines / 10) + 1;
+                dropInterval = Math.max(100, 1000 - (level - 1) * 100);
+                updateStats();
+            }
+        }
+        
+        function updateStats() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('level').textContent = level;
+            document.getElementById('lines').textContent = lines;
+        }
+        
+        function update(time = 0) {
+            if (!gameRunning || gamePaused) return;
+            
+            const deltaTime = time - dropCounter;
+            
+            // 处理眼球控制
+            processEyeControl();
+            
+            if (deltaTime > dropInterval) {
+                currentPiece.y++;
+                if (!isValidPosition(currentPiece)) {
+                    currentPiece.y--;
+                    lockPiece();
+                }
+                dropCounter = time;
+            }
+            
+            draw();
+            gameLoop = requestAnimationFrame(update);
+        }
+        
+        function processEyeControl() {
+            const now = Date.now();
+            
+            // 方向控制
+            if (eyeState.direction === 'left') {
+                currentPiece.x--;
+                if (!isValidPosition(currentPiece)) currentPiece.x++;
+                eyeState.direction = 'center'; // 重置，防止连续移动
+            } else if (eyeState.direction === 'right') {
+                currentPiece.x++;
+                if (!isValidPosition(currentPiece)) currentPiece.x--;
+                eyeState.direction = 'center';
+            } else if (eyeState.direction === 'down') {
+                currentPiece.y++;
+                if (!isValidPosition(currentPiece)) {
+                    currentPiece.y--;
+                    lockPiece();
+                }
+                eyeState.direction = 'center';
+            }
+            
+            // 眨眼控制 - 旋转
+            if ((eyeState.blinkLeft || eyeState.blinkRight) && now - lastBlinkTime > blinkCooldown) {
+                rotatePiece();
+                eyeState.blinkLeft = false;
+                eyeState.blinkRight = false;
+                lastBlinkTime = now;
+            }
+            
+            // 双击暂停
+            if (eyeState.doubleBlink && now - lastBlinkTime > blinkCooldown * 2) {
+                togglePause();
+                eyeState.doubleBlink = false;
+                lastBlinkTime = now;
+            }
+        }
+        
+        function togglePause() {
+            gamePaused = !gamePaused;
+            if (!gamePaused) {
+                dropCounter = performance.now();
+                update();
+            } else {
+                draw();
+            }
+        }
+        
+        function gameOver() {
+            gameRunning = false;
+            cancelAnimationFrame(gameLoop);
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('gameOver').classList.add('show');
+        }
+        
+        function restartGame() {
+            document.getElementById('gameOver').classList.remove('show');
+            initBoard();
+            score = 0;
+            level = 1;
+            lines = 0;
+            updateStats();
+            currentPiece = createPiece();
+            gameRunning = true;
+            gamePaused = false;
+            dropCounter = performance.now();
+            update();
+        }
+        
+        async function startGame() {
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('loadingText').textContent = '正在校准眼球追踪...';
+            
+            // 校准
+            await calibrateEyes();
+            
+            document.getElementById('startScreen').classList.add('hidden');
+            currentPiece = createPiece();
+            gameRunning = true;
+            update();
+        }
+        
+        function calibrateEyes() {
+            return new Promise(resolve => {
+                const overlay = document.getElementById('calibrationOverlay');
+                const countSpan = document.getElementById('calibrationCount');
+                overlay.classList.add('show');
+                
+                let count = 3;
+                const interval = setInterval(() => {
+                    count--;
+                    countSpan.textContent = count;
+                    if (count <= 0) {
+                        clearInterval(interval);
+                        overlay.classList.remove('show');
+                        calibration.calibrated = true;
+                        calibration.centerX = (eyeState.left.x + eyeState.right.x) / 2;
+                        calibration.centerY = (eyeState.left.y + eyeState.right.y) / 2;
+                        resolve();
+                    }
+                }, 1000);
+            });
+        }
+        
+        // ========== 眼球追踪 ==========
+        async function initCamera() {
+            try {
+                faceMesh = new FaceMesh({
+                    locateFile: (file) => {
+                        return `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`;
+                    }
+                });
+                
+                faceMesh.setOptions({
+                    maxNumFaces: 1,
+                    refineLandmarks: true,
+                    minDetectionConfidence: 0.5,
+                    minTrackingConfidence: 0.5
+                });
+                
+                faceMesh.onResults(onFaceResults);
+                
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        width: 320, 
+                        height: 240,
+                        facingMode: 'user'
+                    } 
+                });
+                videoElement.srcObject = stream;
+                
+                // 等待视频准备好
+                await new Promise(resolve => {
+                    videoElement.onloadedmetadata = () => {
+                        videoElement.play();
+                        resolve();
+                    };
+                });
+                
+                // 开始处理帧
+                processVideoFrame();
+                
+                document.getElementById('loadingText').textContent = '摄像头已就绪，点击开始！';
+                
+            } catch (error) {
+                console.error('摄像头初始化失败:', error);
+                document.getElementById('loadingText').textContent = '无法访问摄像头，请允许权限后刷新页面';
+            }
+        }
+        
+        async function processVideoFrame() {
+            if (videoElement.readyState >= 2) {
+                await faceMesh.send({ image: videoElement });
+            }
+            requestAnimationFrame(processVideoFrame);
+        }
+        
+        function onFaceResults(results) {
+            if (!results.multiFaceLandmarks || results.multiFaceLandmarks.length === 0) return;
+            
+            const landmarks = results.multiFaceLandmarks[0];
+            
+            // 左眼瞳孔 ( landmarks 468, 469, 470, 471, 472 )
+            // 使用更简单的方案：计算眼睛区域的中心
+            const leftEyeIndices = [33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7];
+            const rightEyeIndices = [362, 398, 384, 385, 386, 387, 388, 466, 263, 249, 390, 373, 374, 380, 381, 382];
+            
+            // 计算眼睛中心
+            let leftEyeX = 0, leftEyeY = 0;
+            let rightEyeX = 0, rightEyeY = 0;
+            
+            for (let i of leftEyeIndices) {
+                leftEyeX += landmarks[i].x;
+                leftEyeY += landmarks[i].y;
+            }
+            for (let i of rightEyeIndices) {
+                rightEyeX += landmarks[i].x;
+                rightEyeY += landmarks[i].y;
+            }
+            
+            leftEyeX /= leftEyeIndices.length;
+            leftEyeY /= leftEyeIndices.length;
+            rightEyeX /= rightEyeIndices.length;
+            rightEyeY /= rightEyeIndices.length;
+            
+            // 计算眼睛开合度（上下眼睑距离）
+            const leftEyeOpen = calculateEyeOpenness(landmarks, leftEyeIndices);
+            const rightEyeOpen = calculateEyeOpenness(landmarks, rightEyeIndices);
+            
+            // 更新眼球状态
+            eyeState.left.x = leftEyeX;
+            eyeState.left.y = leftEyeY;
+            eyeState.right.x = rightEyeX;
+            eyeState.right.y = rightEyeY;
+            eyeState.left.open = leftEyeOpen > 0.015;
+            eyeState.right.open = rightEyeOpen > 0.015;
+            
+            // 检测眨眼
+            const now = Date.now();
+            const leftBlink = leftEyeOpen < 0.01;
+            const rightBlink = rightEyeOpen < 0.01;
+            
+            if (leftBlink && rightBlink && now - lastBlinkTime > blinkCooldown) {
+                eyeState.doubleBlink = true;
+            } else if (leftBlink && !rightBlink && now - lastBlinkTime > blinkCooldown) {
+                eyeState.blinkLeft = true;
+                eyeState.blinkRight = false;
+            } else if (rightBlink && !leftBlink && now - lastBlinkTime > blinkCooldown) {
+                eyeState.blinkRight = true;
+                eyeState.blinkLeft = false;
+            }
+            
+            // 检测眼球方向
+            if (calibration.calibrated) {
+                const avgX = (leftEyeX + rightEyeX) / 2;
+                const avgY = (leftEyeY + rightEyeY) / 2;
+                
+                const diffX = avgX - calibration.centerX;
+                const diffY = avgY - calibration.centerY;
+                
+                // 更新UI指示器
+                updateEyeIndicator(diffX, diffY);
+                
+                // 判断方向（注意视频是镜像的，所以要反向）
+                if (diffX < -calibration.threshold) {
+                    eyeState.direction = 'right'; // 用户看左边，实际在视频右边
+                    updateStatusDot('statusRight', true);
+                    updateStatusDot('statusLeft', false);
+                    updateStatusDot('statusDown', false);
+                } else if (diffX > calibration.threshold) {
+                    eyeState.direction = 'left';
+                    updateStatusDot('statusLeft', true);
+                    updateStatusDot('statusRight', false);
+                    updateStatusDot('statusDown', false);
+                } else if (diffY > calibration.threshold * 1.5) {
+                    eyeState.direction = 'down';
+                    updateStatusDot('statusDown', true);
+                    updateStatusDot('statusLeft', false);
+                    updateStatusDot('statusRight', false);
+                } else {
+                    eyeState.direction = 'center';
+                    updateStatusDot('statusLeft', false);
+                    updateStatusDot('statusRight', false);
+                    updateStatusDot('statusDown', false);
+                }
+            }
+            
+            // 更新状态点
+            updateStatusDot('statusBlink', leftBlink || rightBlink);
+            updateStatusDot('statusDoubleBlink', leftBlink && rightBlink);
+        }
+        
+        function calculateEyeOpenness(landmarks, indices) {
+            // 计算眼睛垂直方向的开合度
+            const top = landmarks[159] || landmarks[386]; // 上眼睑
+            const bottom = landmarks[145] || landmarks[374]; // 下眼睑
+            
+            if (!top || !bottom) return 1;
+            
+            const dist = Math.sqrt(
+                Math.pow(top.x - bottom.x, 2) + 
+                Math.pow(top.y - bottom.y, 2)
+            );
+            
+            return dist;
+        }
+        
+        function updateEyeIndicator(x, y) {
+            const left = document.getElementById('eyeLeft');
+            const center = document.getElementById('eyeCenter');
+            const right = document.getElementById('eyeRight');
+            
+            left.classList.remove('active');
+            center.classList.remove('active');
+            right.classList.remove('active');
+            
+            if (x < -calibration.threshold) {
+                right.classList.add('active');
+            } else if (x > calibration.threshold) {
+                left.classList.add('active');
+            } else {
+                center.classList.add('active');
+            }
+        }
+        
+        function updateStatusDot(id, active) {
+            const dot = document.getElementById(id);
+            if (active) {
+                dot.classList.add('active');
+            } else {
+                dot.classList.remove('active');
+            }
+        }
+        
+        // 键盘备用控制
+        document.addEventListener('keydown', (e) => {
+            if (!gameRunning || gamePaused) return;
+            
+            switch(e.key) {
+                case 'ArrowLeft':
+                    currentPiece.x--;
+                    if (!isValidPosition(currentPiece)) currentPiece.x++;
+                    break;
+                case 'ArrowRight':
+                    currentPiece.x++;
+                    if (!isValidPosition(currentPiece)) currentPiece.x--;
+                    break;
+                case 'ArrowDown':
+                    currentPiece.y++;
+                    if (!isValidPosition(currentPiece)) {
+                        currentPiece.y--;
+                        lockPiece();
+                    }
+                    score += 1;
+                    updateStats();
+                    break;
+                case 'ArrowUp':
+                case ' ':
+                    rotatePiece();
+                    break;
+                case 'p':
+                case 'P':
+                    togglePause();
+                    break;
+            }
+            draw();
+        });
+    </script>
+</body>
+</html>
